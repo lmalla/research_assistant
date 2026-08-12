@@ -1,10 +1,11 @@
 """LangGraph node functions for the research assistant."""
 from langchain_anthropic import ChatAnthropic
+from pydantic import BaseModel, Field
 
 from config import MODEL_NAME, SEARCH_RESULT_COUNT
-from prompts import rephrase_query_prompt
+from prompts import evaluate_sources_prompt, rephrase_query_prompt
 from search_tool import search_web_ddg
-from state import ResearchState
+from state import ResearchState, ScoredSource
 
 
 def _llm() -> ChatAnthropic:
@@ -12,6 +13,15 @@ def _llm() -> ChatAnthropic:
     module scope) so tests can patch it cleanly for each node.
     """
     return ChatAnthropic(model=MODEL_NAME, temperature=0)
+
+
+class _TrustScore(BaseModel):
+    trust_score: int = Field(ge=0, le=10)
+    trust_reasoning: str
+
+
+class _TrustScores(BaseModel):
+    scores: list[_TrustScore]
 
 
 def search_web(state: ResearchState) -> dict:
@@ -36,3 +46,28 @@ def search_web(state: ResearchState) -> dict:
 
     sources = search_web_ddg(query, max_results=SEARCH_RESULT_COUNT)
     return {"sources": sources, "query": query, "retry_count": attempts_so_far + 1}
+
+
+def evaluate_sources(state: ResearchState) -> dict:
+    """Score each found source's trustworthiness with Claude."""
+    sources = state["sources"]
+    if not sources:
+        return {"scored_sources": []}
+
+    try:
+        structured_llm = _llm().with_structured_output(_TrustScores)
+        result = structured_llm.invoke(evaluate_sources_prompt(sources))
+        scores = result.scores
+    except Exception:
+        return {"scored_sources": []}
+
+    scored_sources: list[ScoredSource] = []
+    for source, score in zip(sources, scores):
+        scored_sources.append(
+            {
+                **source,
+                "trust_score": score.trust_score,
+                "trust_reasoning": score.trust_reasoning,
+            }
+        )
+    return {"scored_sources": scored_sources}
