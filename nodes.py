@@ -1,8 +1,10 @@
 """LangGraph node functions for the research assistant."""
+from typing import Literal
+
 from langchain_anthropic import ChatAnthropic
 from pydantic import BaseModel, Field
 
-from config import MODEL_NAME, SEARCH_RESULT_COUNT
+from config import MAX_RETRIES, MIN_GOOD_SOURCES, MODEL_NAME, SEARCH_RESULT_COUNT, TRUST_THRESHOLD
 from prompts import evaluate_sources_prompt, rephrase_query_prompt
 from search_tool import search_web_ddg
 from state import ResearchState, ScoredSource
@@ -74,3 +76,16 @@ def evaluate_sources(state: ResearchState) -> dict:
             }
         )
     return {"scored_sources": scored_sources}
+
+
+def should_retry_search(state: ResearchState) -> Literal["retry", "continue"]:
+    """Routing function for add_conditional_edges: decide whether to loop
+    back to search_web or continue on to extract_facts. Not a node — it
+    only returns the name of the next node, it does not update state.
+    """
+    good_sources = [
+        s for s in state["scored_sources"] if s["trust_score"] >= TRUST_THRESHOLD
+    ]
+    if len(good_sources) < MIN_GOOD_SOURCES and state["retry_count"] <= MAX_RETRIES:
+        return "retry"
+    return "continue"
