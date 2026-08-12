@@ -61,6 +61,9 @@ def evaluate_sources(state: ResearchState) -> dict:
     except Exception:
         return {"scored_sources": []}
 
+    if len(scores) != len(sources):
+        return {"scored_sources": []}
+
     scored_sources: list[ScoredSource] = []
     for source, score in zip(sources, scores):
         scored_sources.append(

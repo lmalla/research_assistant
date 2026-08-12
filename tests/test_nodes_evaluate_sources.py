@@ -70,3 +70,26 @@ def test_evaluate_sources_handles_llm_failure_gracefully():
         )
 
     assert result == {"scored_sources": []}
+
+
+def test_evaluate_sources_handles_score_source_count_mismatch():
+    sources = [
+        {"title": "A", "url": "http://a.com", "snippet": "snip a"},
+        {"title": "B", "url": "http://b.com", "snippet": "snip b"},
+        {"title": "C", "url": "http://c.com", "snippet": "snip c"},
+    ]
+
+    fake_result = MagicMock()
+    # Return only 1 score instead of 3
+    fake_result.scores = [
+        MagicMock(trust_score=9, trust_reasoning="reliable outlet"),
+    ]
+    fake_structured_llm = MagicMock()
+    fake_structured_llm.invoke.return_value = fake_result
+    fake_llm = MagicMock()
+    fake_llm.with_structured_output.return_value = fake_structured_llm
+
+    with patch("nodes._llm", return_value=fake_llm):
+        result = evaluate_sources(_state_with_sources(sources))
+
+    assert result == {"scored_sources": []}
