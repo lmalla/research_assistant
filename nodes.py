@@ -5,7 +5,12 @@ from langchain_anthropic import ChatAnthropic
 from pydantic import BaseModel, Field
 
 from config import MAX_RETRIES, MIN_GOOD_SOURCES, MODEL_NAME, SEARCH_RESULT_COUNT, TRUST_THRESHOLD
-from prompts import evaluate_sources_prompt, extract_facts_prompt, rephrase_query_prompt
+from prompts import (
+    evaluate_sources_prompt,
+    extract_facts_prompt,
+    generate_report_prompt,
+    rephrase_query_prompt,
+)
 from search_tool import search_web_ddg
 from state import Fact, ResearchState, ScoredSource
 
@@ -121,3 +126,10 @@ def extract_facts(state: ResearchState) -> dict:
         for f in extracted
     ]
     return {"facts": facts}
+
+
+def generate_report(state: ResearchState) -> dict:
+    """Synthesize the extracted facts into a final cited report."""
+    prompt = generate_report_prompt(state["original_query"], state["facts"])
+    response = _llm().invoke(prompt)
+    return {"report": response.content}
