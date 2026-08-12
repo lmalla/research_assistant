@@ -5,9 +5,9 @@ from langchain_anthropic import ChatAnthropic
 from pydantic import BaseModel, Field
 
 from config import MAX_RETRIES, MIN_GOOD_SOURCES, MODEL_NAME, SEARCH_RESULT_COUNT, TRUST_THRESHOLD
-from prompts import evaluate_sources_prompt, rephrase_query_prompt
+from prompts import evaluate_sources_prompt, extract_facts_prompt, rephrase_query_prompt
 from search_tool import search_web_ddg
-from state import ResearchState, ScoredSource
+from state import Fact, ResearchState, ScoredSource
 
 
 def _llm() -> ChatAnthropic:
@@ -24,6 +24,16 @@ class _TrustScore(BaseModel):
 
 class _TrustScores(BaseModel):
     scores: list[_TrustScore]
+
+
+class _ExtractedFact(BaseModel):
+    text: str
+    source_url: str
+    confidence: Literal["high", "medium", "low"]
+
+
+class _ExtractedFacts(BaseModel):
+    facts: list[_ExtractedFact]
 
 
 def search_web(state: ResearchState) -> dict:
@@ -89,3 +99,25 @@ def should_retry_search(state: ResearchState) -> Literal["retry", "continue"]:
     if len(good_sources) < MIN_GOOD_SOURCES and state["retry_count"] <= MAX_RETRIES:
         return "retry"
     return "continue"
+
+
+def extract_facts(state: ResearchState) -> dict:
+    """Extract attributed facts from sources that cleared the trust threshold."""
+    good_sources = [
+        s for s in state["scored_sources"] if s["trust_score"] >= TRUST_THRESHOLD
+    ]
+
+    try:
+        structured_llm = _llm().with_structured_output(_ExtractedFacts)
+        result = structured_llm.invoke(
+            extract_facts_prompt(state["original_query"], good_sources)
+        )
+        extracted = result.facts
+    except Exception:
+        return {"facts": []}
+
+    facts: list[Fact] = [
+        {"text": f.text, "source_url": f.source_url, "confidence": f.confidence}
+        for f in extracted
+    ]
+    return {"facts": facts}
