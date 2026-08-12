@@ -30,10 +30,21 @@ def test_main_invokes_graph_with_initial_state_and_prints_report(capsys):
 
 
 def test_main_checks_for_api_key_before_building_graph():
-    with patch("main.get_anthropic_api_key") as mock_check, patch(
-        "main.build_graph"
-    ) as mock_build, patch.object(sys, "argv", ["main.py", "q"]):
-        mock_build.return_value.invoke.return_value = {"report": "r"}
+    call_order = []
+
+    def track_api_key_check():
+        call_order.append("api_key_check")
+
+    def track_build_graph():
+        call_order.append("build_graph")
+        fake_app = MagicMock()
+        fake_app.invoke.return_value = {"report": "r"}
+        return fake_app
+
+    with patch("main.get_anthropic_api_key", side_effect=track_api_key_check), patch(
+        "main.build_graph", side_effect=track_build_graph
+    ), patch.object(sys, "argv", ["main.py", "q"]):
         main.main()
 
-    mock_check.assert_called_once()
+    # Verify API key check was called before build_graph
+    assert call_order == ["api_key_check", "build_graph"]
