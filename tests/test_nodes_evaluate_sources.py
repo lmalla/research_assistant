@@ -60,7 +60,7 @@ def test_evaluate_sources_returns_empty_list_when_no_sources():
     assert result == {"scored_sources": []}
 
 
-def test_evaluate_sources_handles_llm_failure_gracefully():
+def test_evaluate_sources_handles_llm_failure_gracefully(capsys):
     fake_llm = MagicMock()
     fake_llm.with_structured_output.side_effect = RuntimeError("boom")
 
@@ -70,6 +70,8 @@ def test_evaluate_sources_handles_llm_failure_gracefully():
         )
 
     assert result == {"scored_sources": []}
+    captured = capsys.readouterr()
+    assert "evaluate_sources: structured output call failed:" in captured.err
 
 
 def test_evaluate_sources_handles_score_source_count_mismatch():

@@ -1,4 +1,5 @@
 """LangGraph node functions for the research assistant."""
+import sys
 from typing import Literal
 
 from langchain_anthropic import ChatAnthropic
@@ -75,7 +76,8 @@ def evaluate_sources(state: ResearchState) -> dict:
         structured_llm = _llm().with_structured_output(_TrustScores)
         result = structured_llm.invoke(evaluate_sources_prompt(sources))
         scores = result.scores
-    except Exception:
+    except Exception as e:
+        print(f"evaluate_sources: structured output call failed: {e}", file=sys.stderr)
         return {"scored_sources": []}
 
     if len(scores) != len(sources):
@@ -118,7 +120,8 @@ def extract_facts(state: ResearchState) -> dict:
             extract_facts_prompt(state["original_query"], good_sources)
         )
         extracted = result.facts
-    except Exception:
+    except Exception as e:
+        print(f"extract_facts: structured output call failed: {e}", file=sys.stderr)
         return {"facts": []}
 
     facts: list[Fact] = [

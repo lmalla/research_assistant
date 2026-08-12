@@ -36,7 +36,7 @@ pytest
 | `nodes.py::should_retry_search` | A routing function used with `add_conditional_edges` — note it can only choose the next node, never write state |
 | `graph.py` | `StateGraph`, `add_node`, `add_edge`, `add_conditional_edges`, `.compile()` — the whole graph shape in one file |
 | the retry loop (`search_web` <-> `evaluate_sources`) | A guarded cycle — the reason to reach for a graph library over a plain linear chain |
-| `nodes.py` (Pydantic models) | Structured output (`with_structured_output`) — the most work-relevant pattern here, used three different ways |
+| `nodes.py` (Pydantic models) | Structured output (`with_structured_output`) — used in `evaluate_sources` and `extract_facts`; free-text generation in `generate_report` and query rephrase |
 | `.env` (`LANGCHAIN_*` vars) | LangSmith tracing — optional, but the fastest way to *see* state flow through a running graph |
 
 ## Roadmap (not built yet, natural next steps)

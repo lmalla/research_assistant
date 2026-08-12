@@ -39,7 +39,7 @@ def test_extract_facts_only_uses_sources_above_trust_threshold():
     assert result == {"facts": [{"text": "fact one", "source_url": "http://a.com", "confidence": "high"}]}
 
 
-def test_extract_facts_handles_llm_failure_gracefully():
+def test_extract_facts_handles_llm_failure_gracefully(capsys):
     fake_llm = MagicMock()
     fake_llm.with_structured_output.side_effect = RuntimeError("boom")
 
@@ -49,3 +49,5 @@ def test_extract_facts_handles_llm_failure_gracefully():
         )
 
     assert result == {"facts": []}
+    captured = capsys.readouterr()
+    assert "extract_facts: structured output call failed:" in captured.err
