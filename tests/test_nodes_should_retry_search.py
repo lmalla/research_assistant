@@ -31,6 +31,11 @@ def test_retries_when_too_few_good_sources_and_retries_remain():
     assert should_retry_search(state) == "retry"
 
 
+def test_retries_at_max_retries_boundary():
+    state = _state([_scored(2)], retry_count=MAX_RETRIES)
+    assert should_retry_search(state) == "retry"
+
+
 def test_stops_retrying_once_max_retries_reached():
     state = _state([_scored(2)], retry_count=MAX_RETRIES + 1)
     assert should_retry_search(state) == "continue"
